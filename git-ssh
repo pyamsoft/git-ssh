@@ -79,7 +79,12 @@ EOF
 ##
 _valid_config_name() {
   case "$1" in
-  */* | . | ..)
+  '' | . | .. | *[!A-Za-z0-9._@+-]*)
+    return 1
+    ;;
+  esac
+  return 0
+}
     return 1
     ;;
   esac
@@ -124,7 +129,7 @@ _list_configs() {
 
     _config_name="${_config##*/}"
     if { [ -n "${list_configs__verbose}" ] && { [ "${list_configs__verbose}" = "-v" ] || [ "${list_configs__verbose}" = "--verbose" ]; }; }; then
-      _log 'Config: %s [%s]\n' "${_config_name}" "${_config}"
+      _log 'Config: %s [%s]' "${_config_name}" "${_config}"
 
       cat "${_config}" 1>&2
       printf -- '\n' 1>&2
