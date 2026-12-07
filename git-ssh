@@ -72,19 +72,30 @@ EOF
 }
 
 ##
-# Validate that a config name cannot escape CONFIG_DIR when concatenated
-# into a path (e.g. "../../etc/passwd" or an absolute path).
+# Config names end up in paths and in shell code printed by export,
+# so restrict them to characters that are safe in both.
 #
 # $1 config name
 ##
 _valid_config_name() {
   case "$1" in
-  '' | . | .. | *[!A-Za-z0-9._@+-]*)
+  '' | *[!A-Za-z0-9]*)
     return 1
     ;;
   esac
   return 0
 }
+
+##
+# The export output is evaluated by the user's shell and then again by git
+# through sh -c, so the config path must not contain shell-special characters.
+#
+# $1 path
+##
+_safe_for_export() {
+  case "$1" in
+  *[\'\"\$\`\\]* | *"
+"*)
     return 1
     ;;
   esac
@@ -188,13 +199,13 @@ _create_config() {
   fi
 
   if ! _valid_config_name "${create_config__name}"; then
-    _log 'Config name must not contain "/" or be "." or "..": %s' "${create_config__name}"
+    _log 'Config name may only contain letters and digits: %s' "${create_config__name}"
     _usage_create || return 1
     return 1
   fi
 
-  if [ ! -e "${create_config__path}" ]; then
-    _log 'ssh keyfile does not exist at path: %s, cannot create config' "${create_config__path}"
+  if [ ! -f "${create_config__path}" ]; then
+    _log 'ssh keyfile does not exist or is not a regular file at path: %s, cannot create config' "${create_config__path}"
     return 1
   fi
 
@@ -212,6 +223,14 @@ _create_config() {
   }
   unset create_config__path_orig
 
+  case "${create_config__path}" in
+  *\"* | *"
+"*)
+    _log 'ssh keyfile path must not contain a double quote or newline: %s' "${create_config__path}"
+    return 1
+    ;;
+  esac
+
   create_config__file="${CONFIG_DIR}/${create_config__name}.${CONFIG_VERSION}"
   if [ -e "${create_config__file}" ]; then
     _log 'Config already exists at %s' "${create_config__file}"
@@ -224,7 +243,7 @@ _create_config() {
 # You may modify this file, but it may be overwritten without warning.
 
 Host *
-    IdentityFile ${create_config__path}
+    IdentityFile "${create_config__path}"
     IdentitiesOnly yes
     AddKeysToAgent yes
 
@@ -284,7 +303,7 @@ _delete_config() {
   fi
 
   if ! _valid_config_name "${delete_config__name}"; then
-    _log 'Config name must not contain "/" or be "." or "..": %s' "${delete_config__name}"
+    _log 'Config name may only contain letters and digits: %s' "${delete_config__name}"
     _usage_delete || return 1
     return 1
   fi
@@ -393,7 +412,7 @@ _export_config() {
   fi
 
   if ! _valid_config_name "${export_config__name}"; then
-    _log 'Config name must not contain "/" or be "." or "..": %s' "${export_config__name}"
+    _log 'Config name may only contain letters and digits: %s' "${export_config__name}"
     _usage_export || return 1
     return 1
   fi
@@ -408,6 +427,11 @@ _export_config() {
   if [ ! -r "${export_config__file}" ]; then
     _log 'Could not read config at: %s' "${export_config__file}"
     _usage_export || return 1
+    return 1
+  fi
+
+  if ! _safe_for_export "${export_config__file}"; then
+    _log 'Config path contains shell-special characters, refusing to export: %s' "${export_config__file}"
     return 1
   fi
 
