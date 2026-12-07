@@ -86,5 +86,5 @@ package() {
   mkdir -p "${pkgdir}/usr/share/${_gitname}/hooks"
 
   cp "${_install_hooks}" "${pkgdir}/usr/bin/${_install_hooks}"
-  cp -r hooks "${pkgdir}/usr/share/${_gitname}"
+  cp -R hooks/. "${pkgdir}/usr/share/${_gitname}/hooks/"
 }
