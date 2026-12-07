@@ -62,7 +62,7 @@ _permissions() {
 @test "create rejects a config name containing a slash" {
   run "${GIT_SSH_BIN}" create "../evil" "${KEY_PATH}"
   [ "${status}" -eq 1 ]
-  [[ "${output}" == *'must not contain "/"'* ]]
+  [[ "${output}" == *'Config name may only contain'* ]]
   [ ! -d "${XDG_CONFIG_HOME}/evil.2" ]
 }
 
@@ -70,6 +70,25 @@ _permissions() {
   run "${GIT_SSH_BIN}" create myconf "${KEY_DIR}/does-not-exist"
   [ "${status}" -eq 1 ]
   [[ "${output}" == *"does not exist"* ]]
+}
+
+@test "create fails when the key path is a directory" {
+  run "${GIT_SSH_BIN}" create myconf "${KEY_DIR}"
+  [ "${status}" -eq 1 ]
+  [ ! -e "${CONFIG_DIR}/myconf.2" ]
+}
+
+@test "create rejects a config name with shell-special characters" {
+  run "${GIT_SSH_BIN}" create "x';touch pwned;'" "${KEY_PATH}"
+  [ "${status}" -eq 1 ]
+  [[ "${output}" == *'Config name may only contain'* ]]
+}
+
+@test "create rejects a config name with non-alphanumeric characters" {
+  run "${GIT_SSH_BIN}" create "my-conf" "${KEY_PATH}"
+  [ "${status}" -eq 1 ]
+  [[ "${output}" == *'Config name may only contain letters and digits'* ]]
+  [ ! -e "${CONFIG_DIR}/my-conf.2" ]
 }
 
 @test "create refuses to overwrite an existing config" {
@@ -96,7 +115,7 @@ _permissions() {
   run "${GIT_SSH_BIN}" create spaced "${spaced_key}"
   [ "${status}" -eq 0 ]
 
-  grep -qF "IdentityFile ${spaced_key}" "${CONFIG_DIR}/spaced.2"
+  grep -qF "IdentityFile \"${spaced_key}\"" "${CONFIG_DIR}/spaced.2"
 }
 
 @test "delete requires a config name" {
@@ -108,7 +127,7 @@ _permissions() {
 @test "delete rejects a config name containing a slash" {
   run "${GIT_SSH_BIN}" delete "../../etc/passwd"
   [ "${status}" -eq 1 ]
-  [[ "${output}" == *'must not contain "/"'* ]]
+  [[ "${output}" == *'Config name may only contain'* ]]
 }
 
 @test "delete fails for a config that does not exist" {
@@ -140,7 +159,7 @@ _permissions() {
   "${GIT_SSH_BIN}" create myconf "${KEY_PATH}"
   run "${GIT_SSH_BIN}" list --verbose
   [ "${status}" -eq 0 ]
-  [[ "${output}" == *"IdentityFile ${KEY_PATH}"* ]]
+  [[ "${output}" == *"IdentityFile \"${KEY_PATH}\""* ]]
 }
 
 @test "export fails for a config that does not exist" {
@@ -152,7 +171,7 @@ _permissions() {
 @test "export rejects a config name containing a slash" {
   run "${GIT_SSH_BIN}" export "../../etc/passwd"
   [ "${status}" -eq 1 ]
-  [[ "${output}" == *'must not contain "/"'* ]]
+  [[ "${output}" == *'Config name may only contain'* ]]
 }
 
 @test "export prints a GIT_SSH_COMMAND for an existing config" {
@@ -161,6 +180,14 @@ _permissions() {
   [ "${status}" -eq 0 ]
   [[ "${output}" == *"export GIT_SSH_COMMAND="* ]]
   [[ "${output}" == *"myconf.2"* ]]
+}
+
+@test "export refuses a config directory with shell-special characters" {
+  export XDG_CONFIG_HOME="${BATS_TEST_TMPDIR}/con\$fig"
+  "${GIT_SSH_BIN}" create myconf "${KEY_PATH}"
+  run "${GIT_SSH_BIN}" export myconf
+  [ "${status}" -eq 1 ]
+  [[ "${output}" != *"export GIT_SSH_COMMAND="* ]]
 }
 
 @test "reset prints commands to unset GIT_SSH_COMMAND" {
