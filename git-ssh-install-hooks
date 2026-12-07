@@ -1,5 +1,7 @@
 #!/bin/sh
 
+set -f
+
 readonly BASENAME="git-ssh"
 readonly NAME="${BASENAME}-install-hooks"
 readonly VERSION="0.0.1"
@@ -31,7 +33,12 @@ _elog() {
 
 _collect_hooks() {
   _hooks=""
-  for _h in "${HOOK_SOURCE}"/*; do
+
+  set +f
+  set -- "${HOOK_SOURCE}"/*
+  set -f
+
+  for _h in "$@"; do
     if [ -r "${_h}" ]; then
       if [ -z "${_hooks}" ]; then
         _hooks="${_h}"
