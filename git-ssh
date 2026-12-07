@@ -20,6 +20,8 @@
 LC_ALL=C
 export LC_ALL
 
+set -f
+
 readonly APP_NAME="git-ssh"
 readonly VERSION="3.4.0"
 readonly CONFIG_VERSION=2
@@ -108,11 +110,15 @@ _safe_for_export() {
 _list_configs() {
   list_configs__verbose="$1"
 
+  set +f
+  set -- "${CONFIG_DIR}"/*."${CONFIG_VERSION}"
+  set -f
+
   list_configs__spacecount=0
 
   # Only perform counting if we are NOT in verbose mode
   if ! { [ -n "${list_configs__verbose}" ] && { [ "${list_configs__verbose}" = "-v" ] || [ "${list_configs__verbose}" = "--verbose" ]; }; }; then
-    for _config in "${CONFIG_DIR}"/*."${CONFIG_VERSION}"; do
+    for _config in "$@"; do
       # Make sure a file exists
       if [ ! -e "${_config}" ]; then
         unset _config
@@ -131,7 +137,7 @@ _list_configs() {
     unset _config
   fi
 
-  for _config in "${CONFIG_DIR}"/*."${CONFIG_VERSION}"; do
+  for _config in "$@"; do
     # Make sure a file exists
     if [ ! -e "${_config}" ]; then
       unset _config
