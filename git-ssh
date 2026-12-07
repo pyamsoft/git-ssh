@@ -329,12 +329,17 @@ _delete_config() {
 _ensure_agent_added_key() {
   ensure_agent__path="$1"
 
-  # Locate the IdentityFile from the ssh configuration
-  ensure_agent__priv=$(sed -n '/^[[:space:]]*IdentityFile[[:space:]]\{1,\}/{ s/^[[:space:]]*IdentityFile[[:space:]]\{1,\}//; p; q; }' "${ensure_agent__path}")
+  ensure_agent__priv=$(sed -n '/^[[:space:]]*IdentityFile[[:space:]]\{1,\}/{ s/^[[:space:]]*IdentityFile[[:space:]]\{1,\}//; s/[[:space:]]*$//; s/^"\(.*\)"$/\1/; p; q; }' "${ensure_agent__path}")
 
-  # Do not evaluate in a shell since that could lead to command execution
-  # instead, we replace ~/ with the expanded ${HOME} variable
-  ensure_agent__priv="$(printf '%s\n' "${ensure_agent__priv}" | sed "s|^~|$HOME|")"
+  # Expand ~ ourselves; evaluating the path in a shell could execute commands
+  case "${ensure_agent__priv}" in
+  \~)
+    ensure_agent__priv="${HOME}"
+    ;;
+  \~/*)
+    ensure_agent__priv="${HOME}/${ensure_agent__priv#\~/}"
+    ;;
+  esac
 
   ensure_agent__priv="$(realpath -- "${ensure_agent__priv}")" || {
     _log 'Failed to resolve identity file path from config: %s' "${ensure_agent__path}"
