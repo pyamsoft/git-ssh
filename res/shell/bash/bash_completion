@@ -20,85 +20,62 @@ _git_ssh() {
   COMPREPLY=()
   local cur="${COMP_WORDS[COMP_CWORD]}"
   local prev="${COMP_WORDS[COMP_CWORD - 1]}"
-  local prevprev="${COMP_WORDS[COMP_CWORD - 2]}"
+  local prevprev=""
+  if [[ "${COMP_CWORD}" -ge 2 ]]; then
+    prevprev="${COMP_WORDS[COMP_CWORD - 2]}"
+  fi
 
-  local actions="export list create delete help version"
-  local short_options="-H -V"
-  local long_options="--help --version"
+  local actions="export list create delete reset help version"
+  local options="-H -V --help --version"
 
   local export_options="-a --add"
   local list_options="-v --verbose"
 
-  # Find and populate git-ssh configs
-  local git_ssh_configs
+  local git_ssh_configs=""
   local git_config_dir="${XDG_CONFIG_HOME:-${HOME}/.config}/git-ssh"
-  if [ -d "${git_config_dir}" ]; then
+  if [[ -d "${git_config_dir}" ]]; then
     git_ssh_configs="$(find "${git_config_dir}" \
+      -maxdepth 1 \
+      -type f \
       -name '*.2' \
       -exec basename {} '.2' \;)"
-  else
-    git_ssh_configs=""
   fi
 
-  if [[ "${cur}" = --* ]]; then
-    if [[ "${prev}" = "export" ]]; then
-      mapfile -t COMPREPLY < <(compgen -W "${export_options}" -- "${cur}")
-    elif [[ "${prev}" = "list" ]]; then
-      mapfile -t COMPREPLY < <(compgen -W "${list_options}" -- "${cur}")
+  local words=""
+  if [[ "${COMP_CWORD}" -eq 1 ]]; then
+    if [[ "${cur}" = -* ]]; then
+      words="${options}"
     else
-      mapfile -t COMPREPLY < <(compgen -W "${long_options}" -- "${cur}")
-    fi
-  elif [[ "${cur}" = -* ]]; then
-    if [[ "${prev}" = "export" ]]; then
-      mapfile -t COMPREPLY < <(compgen -W "${export_options}" -- "${cur}")
-    elif [[ "${prev}" = "list" ]]; then
-      mapfile -t COMPREPLY < <(compgen -W "${list_options}" -- "${cur}")
-    else
-      mapfile -t COMPREPLY < <(compgen -W "${long_options} ${short_options}" -- "${cur}")
+      words="${actions}"
     fi
   else
-    if [[ "${prev}" = "export" ]]; then
-      mapfile -t COMPREPLY < <(compgen -W "${git_ssh_configs} ${export_options}" -- "${cur}")
-    elif [[ "${prev}" = "-a" ]] || [[ "${prev}" = "--add" ]]; then
-      mapfile -t COMPREPLY < <(compgen -W "${git_ssh_configs}" -- "${cur}")
-    elif [[ "${prev}" = "delete" ]]; then
-      mapfile -t COMPREPLY < <(compgen -W "${git_ssh_configs}" -- "${cur}")
-    elif [[ "${prev}" = "help" ]]; then
-      COMPREPLY=()
-    elif [[ "${prev}" = "version" ]]; then
-      COMPREPLY=()
-    elif [[ "${prev}" = "list" ]]; then
-      mapfile -t COMPREPLY < <(compgen -W "${list_options}" -- "${cur}")
-    elif [[ "${prev}" = "create" ]] || [[ "${prevprev}" = "create" ]]; then
-      COMPREPLY=()
-    elif [[ "${cur}" = "export" ]]; then
-      mapfile -t COMPREPLY < <(compgen -W "${git_ssh_configs} ${export_options}" -- "${cur}")
-    elif [[ "${cur}" = "-a" ]] || [[ "${cur}" = "--add" ]]; then
-      mapfile -t COMPREPLY < <(compgen -W "${git_ssh_configs}" -- "${cur}")
-    elif [[ "${cur}" = "delete" ]]; then
-      mapfile -t COMPREPLY < <(compgen -W "${git_ssh_configs}" -- "${cur}")
-    elif [[ "${cur}" = "help" ]]; then
-      COMPREPLY=()
-    elif [[ "${cur}" = "version" ]]; then
-      COMPREPLY=()
-    elif [[ "${cur}" = "list" ]]; then
-      mapfile -t COMPREPLY < <(compgen -W "${list_options}" -- "${cur}")
-    elif [[ "${cur}" = "create" ]] || [[ "${prev}" = "create" ]]; then
-      COMPREPLY=()
-    else
-      mapfile -t COMPREPLY < <(compgen -W "${actions}" -- "${cur}")
-    fi
+    case "${prev}" in
+    export)
+      words="${git_ssh_configs} ${export_options}"
+      ;;
+    -a | --add)
+      if [[ "${prevprev}" = "export" ]]; then
+        words="${git_ssh_configs}"
+      fi
+      ;;
+    delete)
+      words="${git_ssh_configs}"
+      ;;
+    list)
+      words="${list_options}"
+      ;;
+    *)
+      if [[ "${prevprev}" = "export" ]]; then
+        words="${export_options}"
+      fi
+      ;;
+    esac
   fi
 
-  unset cur
-  unset prev
-  unset prevprev
-  unset short_options
-  unset long_options
-  unset actions
-  unset git_ssh_configs
-  unset git_config_dir
+  if [[ -n "${words}" ]]; then
+    mapfile -t COMPREPLY < <(compgen -W "${words}" -- "${cur}")
+  fi
 }
 
 # Tie completion function to command
-complete -o bashdefault -o default -o nospace -F _git_ssh git-ssh
+complete -o bashdefault -o default -F _git_ssh git-ssh
